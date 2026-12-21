@@ -1,0 +1,3 @@
+# Install these into the same environment used to run official ResShift.
+scikit-image>=0.21
+Pillow>=10.0

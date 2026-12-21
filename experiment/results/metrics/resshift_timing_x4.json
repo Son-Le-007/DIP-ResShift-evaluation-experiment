@@ -1,0 +1,7 @@
+{
+  "method": "Pretrained ResShift bicsr",
+  "num_images": 100,
+  "scale": 4,
+  "total_wall_seconds_including_model_startup": 119.9618328929937,
+  "avg_wall_seconds_per_image_including_model_startup": 1.199618328929937
+}

@@ -1,0 +1,27 @@
+[project]
+name = "source"
+version = "0.1.0"
+requires-python = ">=3.10,<3.11"
+dependencies = [
+    "albumentations>=1.3.1",
+    "einops>=0.8.2",
+    "gradio==3.50",
+    "imageio>=2.38.0",
+    "loguru>=0.8.0",
+    "loralib>=0.1.2",
+    "lpips>=0.1.4",
+    "matplotlib>=3.10.9",
+    "numpy>=1.25.2",
+    "omegaconf>=2.4.0",
+    "opencv-python>=4.11.0.86",
+    "pandas>=2.3.3",
+    "pillow>=10.4.0",
+    "scikit-image>=0.24.0",
+    "scikit-learn>=1.7.2",
+    "scipy==1.9.3",
+    "six>=1.17.0",
+    "timm>=1.0.32",
+    "torch==2.1.1",
+    "tqdm>=4.70.2",
+    "xformers==0.0.23",
+]
