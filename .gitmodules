@@ -1,0 +1,3 @@
+[submodule "external/ResShift"]
+	path = external/ResShift
+	url = https://github.com/zsyOAOA/ResShift.git
