@@ -1,0 +1,46 @@
+{
+  "resshift_repo": "external/ResShift",
+  "datasets_root": "experiment/data",
+  "results_root": "experiment/results",
+  "default_experiment": "bicubic_x4",
+  "metrics": [
+    { "name": "mse", "fn": "experiment.src.metrics:mse" },
+    { "name": "psnr_db", "fn": "experiment.src.metrics:psnr_db" },
+    { "name": "ssim", "fn": "experiment.src.metrics:ssim" },
+    { "name": "lpips", "fn": "experiment.src.metrics:lpips_metric" },
+    { "name": "clipiqa", "fn": "experiment.src.metrics:clipiqa_metric" },
+    { "name": "musiq", "fn": "experiment.src.metrics:musiq_metric" }
+  ],
+  "experiments": {
+    "bicubic_x4": {
+      "scale": 4,
+      "degradation": "bicubic",
+      "baseline": "bicubic",
+      "model": {
+        "name": "resshift",
+        "task": "bicsr",
+        "chop_size": 256,
+        "chop_stride": 224,
+        "batch_size": 1
+      }
+    },
+    "realesrgan_x4": {
+      "scale": 4,
+      "degradation": "realesrgan",
+      "baseline": "bicubic",
+      "model": {
+        "name": "resshift",
+        "task": "realsr",
+        "chop_size": 256,
+        "chop_stride": 224,
+        "batch_size": 1
+      }
+    }
+  },
+  "datasets": {
+    "BSD100": {
+      "download_url": "https://huggingface.co/datasets/eugenesiow/BSD100/resolve/main/data/BSD100_HR.tar.gz",
+      "expected_count": 100
+    }
+  }
+}

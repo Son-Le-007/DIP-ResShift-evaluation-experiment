@@ -1,0 +1,213 @@
+from __future__ import annotations
+
+import csv
+import json
+from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from matplotlib.patches import Rectangle
+import numpy as np
+
+from .config import MetricSpec
+from .metrics import read_rgb
+
+TABLE_COLUMNS = (
+    ("psnr_db", "PSNR↑"),
+    ("ssim", "SSIM↑"),
+    ("lpips", "LPIPS↓"),
+    ("clipiqa", "CLIPIQA↑"),
+    ("musiq", "MUSIQ↑"),
+)
+
+
+def _best_crop_box(hr: np.ndarray, crop_ratio: float = 0.25) -> tuple[int, int, int, int]:
+    h, w = hr.shape[:2]
+    ch = max(16, int(round(h * crop_ratio)))
+    cw = max(16, int(round(w * crop_ratio)))
+    gray = hr.astype(np.float32).mean(axis=2)
+
+    gy, gx = np.gradient(gray)
+    energy = gy * gy + gx * gx
+    integral = energy.cumsum(axis=0).cumsum(axis=1)
+
+    best_score = -1.0
+    best_box = (0, 0, cw, ch)
+    step_y = max(1, ch // 4)
+    step_x = max(1, cw // 4)
+
+    for y0 in range(0, max(1, h - ch + 1), step_y):
+        y1 = min(h, y0 + ch)
+        for x0 in range(0, max(1, w - cw + 1), step_x):
+            x1 = min(w, x0 + cw)
+            total = integral[y1 - 1, x1 - 1]
+            if y0 > 0:
+                total -= integral[y0 - 1, x1 - 1]
+            if x0 > 0:
+                total -= integral[y1 - 1, x0 - 1]
+            if y0 > 0 and x0 > 0:
+                total += integral[y0 - 1, x0 - 1]
+            score = float(total) / max(1, (y1 - y0) * (x1 - x0))
+            if score > best_score:
+                best_score = score
+                best_box = (x0, y0, x1 - x0, y1 - y0)
+    return best_box
+
+
+def save_comparisons(
+    hr_dir: Path,
+    lr_dir: Path,
+    baseline_dir: Path,
+    model_dir: Path,
+    vis_dir: Path,
+    scale: int,
+    num_examples: int,
+) -> None:
+    out_dir = vis_dir / "side-by-side-comparison"
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    paths = sorted(hr_dir.glob("*.png"))[:num_examples]
+    if not paths:
+        raise SystemExit(f"No HR PNG images found in {hr_dir}.")
+
+    for path in paths:
+        name = path.name
+        hr = read_rgb(hr_dir / name)
+        lr = read_rgb(lr_dir / name)
+        bicubic = read_rgb(baseline_dir / name)
+        resshift = read_rgb(model_dir / name)
+
+        panels = [
+            ("HR", hr),
+            (f"LR (x{scale})", lr),
+            ("Bicubic SR", bicubic),
+            ("ResShift SR", resshift),
+        ]
+
+        x0, y0, cw, ch = _best_crop_box(hr)
+        lr_x0, lr_y0 = x0 // scale, y0 // scale
+        lr_cw, lr_ch = max(1, cw // scale), max(1, ch // scale)
+
+        fig, axes = plt.subplots(2, 4, figsize=(16, 7.5), gridspec_kw={"height_ratios": [2.2, 1.0]})
+
+        for col, (title, img) in enumerate(panels):
+            ax_full = axes[0, col]
+            ax_full.imshow(img)
+            ax_full.set_title(title)
+            ax_full.axis("off")
+
+            bx, by, bw, bh = (lr_x0, lr_y0, lr_cw, lr_ch) if col == 1 else (x0, y0, cw, ch)
+            ax_full.add_patch(Rectangle((bx, by), bw, bh, fill=False, edgecolor="#ff3b30", linewidth=1.8))
+
+            ax_crop = axes[1, col]
+            ax_crop.imshow(img[by : by + bh, bx : bx + bw])
+            ax_crop.set_xticks([])
+            ax_crop.set_yticks([])
+            for spine in ax_crop.spines.values():
+                spine.set_edgecolor("#ff3b30")
+                spine.set_linewidth(1.5)
+
+        fig.suptitle(path.stem)
+        fig.tight_layout()
+        fig.savefig(out_dir / f"{path.stem}_comparison.png", dpi=160, bbox_inches="tight")
+        plt.close(fig)
+
+
+def _load_runtime(metrics_dir: Path, scale: int, prefix: str, keys: tuple[str, ...]) -> float | None:
+    path = metrics_dir / f"{prefix}_timing_x{scale}.json"
+    if not path.is_file():
+        return None
+    data = json.loads(path.read_text(encoding="utf-8"))
+    for k in keys:
+        if k in data:
+            return float(data[k])
+    return None
+
+
+def _fmt_metric(metric_entry: dict | None, method: str, key: str) -> str:
+    if not metric_entry:
+        return "-"
+    mean = metric_entry.get(f"{method}_mean")
+    if mean is None:
+        return "-"
+    std = metric_entry.get(f"{method}_std")
+    if key == "psnr_db":
+        return f"{mean:.2f}" if std is None else f"{mean:.2f}±{std:.2f}"
+    if key == "musiq":
+        return f"{mean:.2f}" if std is None else f"{mean:.2f}±{std:.2f}"
+    return f"{mean:.4f}" if std is None else f"{mean:.4f}±{std:.4f}"
+
+
+def save_metric_plots(metrics_dir: Path, vis_dir: Path, scale: int, metric_specs: list[MetricSpec]) -> None:
+    summary_path = metrics_dir / f"summary_x{scale}.json"
+    if not summary_path.is_file():
+        raise SystemExit(f"Summary JSON not found: {summary_path}. Run evaluate first.")
+
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    metrics_data = summary.get("metrics", {})
+
+    bicubic_rt = _load_runtime(metrics_dir, scale, "bicubic", ("total_seconds",))
+    resshift_rt = _load_runtime(
+        metrics_dir,
+        scale,
+        "resshift",
+        ("total_wall_seconds_including_model_startup", "total_seconds"),
+    )
+
+    headers = ["Method", *(label for _, label in TABLE_COLUMNS), "Runtime (s)"]
+    rows = [
+        [
+            "Bicubic",
+            *(_fmt_metric(metrics_data.get(k), "bicubic", k) for k, _ in TABLE_COLUMNS),
+            "-" if bicubic_rt is None else f"{bicubic_rt:.2f}",
+        ],
+        [
+            "ResShift",
+            *(_fmt_metric(metrics_data.get(k), "resshift", k) for k, _ in TABLE_COLUMNS),
+            "-" if resshift_rt is None else f"{resshift_rt:.2f}",
+        ],
+    ]
+
+    out_dir = vis_dir / "metric-plots"
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    # CSV export
+    csv_path = out_dir / "summary_table.csv"
+    with csv_path.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        writer.writerow(headers)
+        writer.writerows(rows)
+
+    # Markdown export
+    md_lines = [
+        "| " + " | ".join(headers) + " |",
+        "| " + " | ".join("---" for _ in headers) + " |",
+        *( "| " + " | ".join(r) + " |" for r in rows ),
+    ]
+    (out_dir / "summary_table.md").write_text("\n".join(md_lines) + "\n", encoding="utf-8")
+
+    # Paper-style table image
+    fig, ax = plt.subplots(figsize=(10.5, 2.2))
+    ax.axis("off")
+    table = ax.table(cellText=rows, colLabels=headers, loc="center", cellLoc="center")
+    table.auto_set_font_size(False)
+    table.set_fontsize(10)
+    table.scale(1.0, 1.8)
+
+    for (r, c), cell in table.get_celld().items():
+        cell.set_edgecolor("#333333")
+        cell.set_linewidth(0.8)
+        if r == 0:
+            cell.set_facecolor("#eceff4")
+            cell.set_text_props(weight="bold")
+        elif c == 0:
+            cell.set_text_props(weight="bold")
+
+    ax.set_title(
+        f"{summary.get('dataset', 'Dataset')} x{scale} ({summary.get('experiment', '')}) — mean ± std",
+        fontsize=11,
+        pad=10,
+    )
+    fig.savefig(out_dir / "summary_table.png", dpi=200, bbox_inches="tight")
+    plt.close(fig)

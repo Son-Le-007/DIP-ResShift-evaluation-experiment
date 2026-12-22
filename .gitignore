@@ -1,7 +1,8 @@
 # Images
 experiment/data
-experiment/results/SR
-experiment/results/visualizations/side-by-side-comparison
+experiment/results/*/*/SR/
+
+legacy
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
