@@ -142,8 +142,8 @@ uv run python experiment/cli/run_experiment.py \
     --experiment bicubic_x4 realesrgan_x4 \
     --datasets BSD100 URBAN100 \
     --stages preprocess inference evaluate visualize \
-    --chop-size 256 \
-    --chop-stride 224 \
+    --chop-size 512 \
+    --chop-stride 448 \
     --batch-size 1
 ```
 

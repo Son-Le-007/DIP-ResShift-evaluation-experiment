@@ -99,26 +99,69 @@ def save_comparisons(
 
         fig, axes = plt.subplots(2, 4, figsize=(16, 7.5), gridspec_kw={"height_ratios": [2.2, 1.0]})
 
+        hr_h, hr_w = hr.shape[:2]
+        lr_h, lr_w = lr.shape[:2]
+
         for col, (title, img) in enumerate(panels):
             ax_full = axes[0, col]
-            ax_full.imshow(img)
+
+            if col == 1:
+                # Display LR at 1/scale of HR.
+                left = (hr_w - lr_w) / 2
+                top = (hr_h - lr_h) / 2
+
+                ax_full.imshow(
+                    img,
+                    extent=(left, left + lr_w, top + lr_h, top),
+                )
+
+                bx = left + lr_x0
+                by = top + lr_y0
+                bw, bh = lr_cw, lr_ch
+
+                crop = img[
+                    lr_y0 : lr_y0 + lr_ch,
+                    lr_x0 : lr_x0 + lr_cw,
+                ]
+            else:
+                ax_full.imshow(img)
+                bx, by, bw, bh = x0, y0, cw, ch
+
+                crop = img[y0 : y0 + ch, x0 : x0 + cw]
+
+            ax_full.set_xlim(0, hr_w)
+            ax_full.set_ylim(hr_h, 0)
             ax_full.set_title(title)
             ax_full.axis("off")
 
-            bx, by, bw, bh = (lr_x0, lr_y0, lr_cw, lr_ch) if col == 1 else (x0, y0, cw, ch)
-            ax_full.add_patch(Rectangle((bx, by), bw, bh, fill=False, edgecolor="#ff3b30", linewidth=1.8))
+            ax_full.add_patch(
+                Rectangle(
+                    (bx, by),
+                    bw,
+                    bh,
+                    fill=False,
+                    edgecolor="#ff3b30",
+                    linewidth=1.8,
+                )
+            )
 
+            # Detail crop.
             ax_crop = axes[1, col]
-            ax_crop.imshow(img[by : by + bh, bx : bx + bw])
+            ax_crop.imshow(crop)
             ax_crop.set_xticks([])
             ax_crop.set_yticks([])
+
             for spine in ax_crop.spines.values():
                 spine.set_edgecolor("#ff3b30")
                 spine.set_linewidth(1.5)
 
         fig.suptitle(path.stem)
         fig.tight_layout()
-        fig.savefig(out_dir / f"{path.stem}_comparison.png", dpi=160, bbox_inches="tight")
+        fig.savefig(
+            out_dir / f"{path.stem}_comparison.png",
+            dpi=160,
+            bbox_inches="tight",
+        )
         plt.close(fig)
 
 
