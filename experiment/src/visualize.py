@@ -139,6 +139,16 @@ def _fmt_metric(metric_entry: dict | None, method: str, key: str) -> str:
     return f"{mean:.4f}" if std is None else f"{mean:.4f}±{std:.4f}"
 
 
+def _table_title(summary: dict, scale: int) -> str:
+    exp_name = summary.get("experiment", "")
+    if exp_name == "bicubic_x4":
+        label = "ResShift vs. Bicubic"
+    else:
+        label = f"ResShift vs. Bicubic ({exp_name})"
+    parts = [p for p in (exp_name, f"×{scale}", "mean ± std") if p]
+    return f"{label} ({', '.join(parts)})" if exp_name == "bicubic_x4" else f"{label} ({', '.join(parts[1:])})"
+
+
 def save_metric_plots(metrics_dir: Path, vis_dir: Path, scale: int, metric_specs: list[MetricSpec]) -> None:
     summary_path = metrics_dir / f"summary_x{scale}.json"
     if not summary_path.is_file():
@@ -146,16 +156,42 @@ def save_metric_plots(metrics_dir: Path, vis_dir: Path, scale: int, metric_specs
 
     summary = json.loads(summary_path.read_text(encoding="utf-8"))
     metrics_data = summary.get("metrics", {})
+    num_images = max(1, int(summary.get("num_images") or 1))
 
-    bicubic_rt = _load_runtime(metrics_dir, scale, "bicubic", ("total_seconds",))
+    bicubic_rt = _load_runtime(metrics_dir, scale, "bicubic", ("avg_seconds_per_image", "total_seconds"))
     resshift_rt = _load_runtime(
         metrics_dir,
         scale,
         "resshift",
-        ("total_wall_seconds_including_model_startup", "total_seconds"),
+        (
+            "avg_wall_seconds_per_image_including_model_startup",
+            "avg_seconds_per_image",
+            "total_wall_seconds_including_model_startup",
+            "total_seconds",
+        ),
     )
+    if bicubic_rt is not None and "bicubic_timing_x" in str(metrics_dir):
+        pass
+    bicubic_data = (
+        json.loads((metrics_dir / f"bicubic_timing_x{scale}.json").read_text(encoding="utf-8"))
+        if (metrics_dir / f"bicubic_timing_x{scale}.json").is_file()
+        else {}
+    )
+    resshift_data = (
+        json.loads((metrics_dir / f"resshift_timing_x{scale}.json").read_text(encoding="utf-8"))
+        if (metrics_dir / f"resshift_timing_x{scale}.json").is_file()
+        else {}
+    )
+    if "avg_seconds_per_image" not in bicubic_data and bicubic_rt is not None:
+        bicubic_rt = bicubic_rt / num_images
+    if (
+        "avg_wall_seconds_per_image_including_model_startup" not in resshift_data
+        and "avg_seconds_per_image" not in resshift_data
+        and resshift_rt is not None
+    ):
+        resshift_rt = resshift_rt / num_images
 
-    headers = ["Method", *(label for _, label in TABLE_COLUMNS), "Runtime (s)"]
+    headers = ["Method", *(label for _, label in TABLE_COLUMNS), "Runtime (s/img)"]
     rows = [
         [
             "Bicubic",
@@ -172,22 +208,18 @@ def save_metric_plots(metrics_dir: Path, vis_dir: Path, scale: int, metric_specs
     out_dir = vis_dir / "metric-plots"
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    # CSV export
-    csv_path = out_dir / "summary_table.csv"
-    with csv_path.open("w", newline="", encoding="utf-8") as f:
+    with (out_dir / "summary_table.csv").open("w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
         writer.writerow(headers)
         writer.writerows(rows)
 
-    # Markdown export
     md_lines = [
         "| " + " | ".join(headers) + " |",
         "| " + " | ".join("---" for _ in headers) + " |",
-        *( "| " + " | ".join(r) + " |" for r in rows ),
+        *("| " + " | ".join(r) + " |" for r in rows),
     ]
     (out_dir / "summary_table.md").write_text("\n".join(md_lines) + "\n", encoding="utf-8")
 
-    # Paper-style table image
     fig, ax = plt.subplots(figsize=(10.5, 2.2))
     ax.axis("off")
     table = ax.table(cellText=rows, colLabels=headers, loc="center", cellLoc="center")
@@ -204,10 +236,6 @@ def save_metric_plots(metrics_dir: Path, vis_dir: Path, scale: int, metric_specs
         elif c == 0:
             cell.set_text_props(weight="bold")
 
-    ax.set_title(
-        f"{summary.get('dataset', 'Dataset')} x{scale} ({summary.get('experiment', '')}) — mean ± std",
-        fontsize=11,
-        pad=10,
-    )
+    ax.set_title(_table_title(summary, scale), fontsize=11, pad=10)
     fig.savefig(out_dir / "summary_table.png", dpi=200, bbox_inches="tight")
     plt.close(fig)

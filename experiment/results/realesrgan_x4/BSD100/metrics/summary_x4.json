@@ -1,0 +1,51 @@
+{
+  "experiment": "realesrgan_x4",
+  "dataset": "BSD100",
+  "num_images": 100,
+  "scale": 4,
+  "protocol": "RGB metrics; no border shaving; HR cropped at bottom/right to match x4 dimensions.",
+  "metrics": {
+    "mse": {
+      "bicubic_mean": 355.2376859664917,
+      "bicubic_std": 227.42094134362802,
+      "resshift_mean": 442.10792987823487,
+      "resshift_std": 279.2962433992043,
+      "mean_delta_resshift_minus_bicubic": 86.87024391174316
+    },
+    "psnr_db": {
+      "bicubic_mean": 23.50799362558778,
+      "bicubic_std": 2.891927395681653,
+      "resshift_mean": 22.571949033855617,
+      "resshift_std": 2.955323655975485,
+      "mean_delta_resshift_minus_bicubic": -0.9360445917321593
+    },
+    "ssim": {
+      "bicubic_mean": 0.6011977643359825,
+      "bicubic_std": 0.12045672976205665,
+      "resshift_mean": 0.5491629827628333,
+      "resshift_std": 0.1476191514927978,
+      "mean_delta_resshift_minus_bicubic": -0.05203478157314936
+    },
+    "lpips": {
+      "bicubic_mean": 0.636697573363781,
+      "bicubic_std": 0.12007559978356136,
+      "resshift_mean": 0.300854143127799,
+      "resshift_std": 0.09065863672356997,
+      "mean_delta_resshift_minus_bicubic": -0.33584343023598195
+    },
+    "clipiqa": {
+      "bicubic_mean": 0.5340355584025382,
+      "bicubic_std": 0.09527978449125417,
+      "resshift_mean": 0.7119427290558815,
+      "resshift_std": 0.10903750823142198,
+      "mean_delta_resshift_minus_bicubic": 0.1779071706533432
+    },
+    "musiq": {
+      "bicubic_mean": 25.273312873840332,
+      "bicubic_std": 6.144144850938662,
+      "resshift_mean": 61.840064697265625,
+      "resshift_std": 7.212510233863953,
+      "mean_delta_resshift_minus_bicubic": 36.56675182342529
+    }
+  }
+}

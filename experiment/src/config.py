@@ -20,6 +20,7 @@ class ModelConfig:
     chop_size: int
     chop_stride: int
     batch_size: int
+    version: str | None = None
 
 
 @dataclass(frozen=True)
@@ -29,6 +30,8 @@ class ExperimentConfig:
     degradation: str
     baseline: str
     model: ModelConfig
+    seed: int = 42
+    degradation_params: dict | None = None
 
 
 def load_config(project_root: Path, config_path: Path | None = None) -> dict:
@@ -44,9 +47,12 @@ def get_experiment(cfg: dict, name: str) -> ExperimentConfig:
         scale=int(raw["scale"]),
         degradation=raw["degradation"],
         baseline=raw.get("baseline", "bicubic"),
+        seed=int(raw.get("seed", 42)),
+        degradation_params=raw.get("degradation_params"),
         model=ModelConfig(
             name=m["name"],
             task=m["task"],
+            version=m.get("version"),
             chop_size=int(m["chop_size"]),
             chop_stride=int(m["chop_stride"]),
             batch_size=int(m["batch_size"]),

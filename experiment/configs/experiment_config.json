@@ -14,6 +14,7 @@
   "experiments": {
     "bicubic_x4": {
       "scale": 4,
+      "seed": 42,
       "degradation": "bicubic",
       "baseline": "bicubic",
       "model": {
@@ -26,11 +27,34 @@
     },
     "realesrgan_x4": {
       "scale": 4,
+      "seed": 42,
       "degradation": "realesrgan",
       "baseline": "bicubic",
+      "degradation_params": {
+        "second_order": false,
+        "blur": {
+          "kernel_size": 13,
+          "isotropic_prob": 0.6,
+          "anisotropic_prob": 0.4,
+          "sigma_range": [0.2, 0.8]
+        },
+        "downsample": {
+          "modes": ["area", "bilinear", "bicubic"]
+        },
+        "noise": {
+          "gaussian_prob": 0.5,
+          "poisson_prob": 0.5,
+          "gaussian_sigma_range": [1, 15],
+          "poisson_scale_range": [0.05, 0.3]
+        },
+        "jpeg": {
+          "quality_range": [70, 95]
+        }
+      },
       "model": {
         "name": "resshift",
         "task": "realsr",
+        "version": "v1",
         "chop_size": 256,
         "chop_stride": 224,
         "batch_size": 1

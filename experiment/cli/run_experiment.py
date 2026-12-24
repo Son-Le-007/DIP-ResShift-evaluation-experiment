@@ -72,10 +72,20 @@ def main() -> None:
 
         if "preprocess" in args.stages:
             preprocess_dataset(
-                resshift_repo, hr_dir, lr_dir, baseline_dir, metrics_dir, exp.scale, exp.degradation
+                resshift_repo,
+                hr_dir,
+                lr_dir,
+                baseline_dir,
+                metrics_dir,
+                exp.scale,
+                exp.degradation,
+                degradation_params=exp.degradation_params,
+                seed=exp.seed,
             )
         if "inference" in args.stages:
-            run_resshift_inference(resshift_repo, lr_dir, model_dir, metrics_dir, exp.scale, exp.model)
+            run_resshift_inference(
+                resshift_repo, lr_dir, model_dir, metrics_dir, exp.scale, exp.model, seed=exp.seed
+            )
             _release_gpu()
         if "evaluate" in args.stages:
             try:

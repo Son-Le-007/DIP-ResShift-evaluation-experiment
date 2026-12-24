@@ -8,6 +8,8 @@ import tempfile
 import time
 import urllib.request
 from pathlib import Path
+import torch
+import torch.nn.functional as F
 
 import cv2
 import numpy as np
@@ -85,6 +87,72 @@ def _save_rgb01(path: Path, image: np.ndarray) -> None:
     cv2.imwrite(str(path), cv2.cvtColor(arr, cv2.COLOR_RGB2BGR))
 
 
+def _gaussian_kernel(size: int, sigma_x: float, sigma_y: float, theta: float) -> np.ndarray:
+    ax = np.arange(size, dtype=np.float32) - size // 2
+    xx, yy = np.meshgrid(ax, ax)
+    cos_t, sin_t = np.cos(theta), np.sin(theta)
+    x = cos_t * xx + sin_t * yy
+    y = -sin_t * xx + cos_t * yy
+    kernel = np.exp(-(x**2 / (2 * sigma_x**2) + y**2 / (2 * sigma_y**2)))
+    return (kernel / kernel.sum()).astype(np.float32)
+
+
+def _jpeg_compress(image: np.ndarray, quality: int) -> np.ndarray:
+    image_u8 = np.clip(image * 255.0, 0, 255).round().astype(np.uint8)
+    bgr = cv2.cvtColor(image_u8, cv2.COLOR_RGB2BGR)
+    ok, encoded = cv2.imencode(".jpg", bgr, [cv2.IMWRITE_JPEG_QUALITY, quality])
+    if not ok:
+        raise RuntimeError("JPEG encoding failed.")
+    decoded = cv2.imdecode(encoded, cv2.IMREAD_COLOR)
+    return cv2.cvtColor(decoded, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
+
+
+def generate_realesrgan_lr(
+    hr: np.ndarray,
+    scale: int,
+    params: dict,
+    rng: np.random.Generator,
+) -> np.ndarray:
+    h, w = hr.shape[:2]
+    if h % scale or w % scale:
+        raise ValueError("HR dimensions must be divisible by scale.")
+
+    blur = params["blur"]
+    size = blur["kernel_size"]
+    if rng.random() < blur["isotropic_prob"]:
+        sigma = rng.uniform(*blur["sigma_range"])
+        sigma_x = sigma_y = sigma
+        theta = 0.0
+    else:
+        sigma_x = rng.uniform(*blur["sigma_range"])
+        sigma_y = rng.uniform(*blur["sigma_range"])
+        theta = rng.uniform(0.0, np.pi)
+
+    kernel = _gaussian_kernel(size, sigma_x, sigma_y, theta)
+    image = cv2.filter2D(hr, -1, kernel, borderType=cv2.BORDER_REFLECT_101)
+
+    mode = rng.choice(params["downsample"]["modes"])
+    tensor = torch.from_numpy(image).permute(2, 0, 1).unsqueeze(0)
+    kwargs = {"size": (h // scale, w // scale), "mode": mode}
+    if mode in ("bilinear", "bicubic"):
+        kwargs["align_corners"] = False
+    image = F.interpolate(tensor, **kwargs).squeeze(0).permute(1, 2, 0).numpy()
+    image = np.clip(image, 0.0, 1.0)
+
+    noise = params["noise"]
+    if rng.random() < noise["gaussian_prob"]:
+        sigma = rng.uniform(*noise["gaussian_sigma_range"]) / 255.0
+        image += rng.normal(0.0, sigma, image.shape).astype(np.float32)
+    else:
+        scale_factor = rng.uniform(*noise["poisson_scale_range"])
+        unique_values = 2 ** np.ceil(np.log2(len(np.unique(image))))
+        image = image + (rng.poisson(image * unique_values) / unique_values - image) * scale_factor
+
+    image = np.clip(image, 0.0, 1.0).astype(np.float32)
+    quality = int(rng.integers(params["jpeg"]["quality_range"][0], params["jpeg"]["quality_range"][1] + 1))
+    return _jpeg_compress(image, quality)
+
+
 def preprocess_dataset(
     resshift_repo: Path,
     hr_dir: Path,
@@ -93,6 +161,8 @@ def preprocess_dataset(
     metrics_dir: Path,
     scale: int,
     degradation: str,
+    degradation_params: dict | None = None,
+    seed: int = 42,
 ) -> None:
     if str(resshift_repo) not in sys.path:
         sys.path.insert(0, str(resshift_repo))
@@ -106,6 +176,7 @@ def preprocess_dataset(
     baseline_dir.mkdir(parents=True, exist_ok=True)
     metrics_dir.mkdir(parents=True, exist_ok=True)
 
+    rng = np.random.default_rng(seed)
     elapsed = 0.0
     for path in images:
         hr = read_rgb(path).astype(np.float32) / 255.0
@@ -116,9 +187,9 @@ def preprocess_dataset(
         if degradation == "bicubic":
             lr = imresize(hr, 1.0 / scale, antialiasing=True)
         elif degradation == "realesrgan":
-            # Keep existing LR if pre-generated for Real-ESRGAN degradation; otherwise fall back to bicubic crop.
-            existing_lr = lr_dir / path.name
-            lr = (read_rgb(existing_lr).astype(np.float32) / 255.0) if existing_lr.is_file() else imresize(hr, 1.0 / scale, antialiasing=True)
+            if not degradation_params:
+                raise ValueError("degradation_params is required for realesrgan degradation.")
+            lr = generate_realesrgan_lr(hr, scale, degradation_params, rng)
         else:
             raise ValueError(f"Unsupported degradation: {degradation}")
 
@@ -133,6 +204,7 @@ def preprocess_dataset(
         "method": f"baseline_bicubic ({degradation})",
         "num_images": len(images),
         "scale": scale,
+        "seed": seed,
         "total_seconds": elapsed,
         "avg_seconds_per_image": elapsed / len(images),
     }

@@ -12,42 +12,43 @@ from .config import ModelConfig
 def run_resshift_inference(
     resshift_repo: Path,
     lr_dir: Path,
-    output_dir: Path,
+    out_dir: Path,
     metrics_dir: Path,
     scale: int,
-    model: ModelConfig,
+    model_cfg: ModelConfig,
+    seed: int = 42,
 ) -> None:
-    inference_script = resshift_repo / "inference_resshift.py"
-    if not inference_script.is_file():
-        raise SystemExit(f"Official ResShift inference script not found: {inference_script}")
-    lr_images = sorted(lr_dir.glob("*.png"))
-    if not lr_images:
-        raise SystemExit(f"No LR images found in {lr_dir}. Run preprocess first.")
-
-    output_dir.mkdir(parents=True, exist_ok=True)
+    out_dir.mkdir(parents=True, exist_ok=True)
     metrics_dir.mkdir(parents=True, exist_ok=True)
 
+    script = resshift_repo / "inference_resshift.py"
     cmd = [
         sys.executable,
-        str(inference_script),
+        str(script),
         "-i", str(lr_dir),
-        "-o", str(output_dir),
-        "--task", model.task,
+        "-o", str(out_dir),
+        "--task", model_cfg.task,
         "--scale", str(scale),
-        "--chop_size", str(model.chop_size),
-        "--chop_stride", str(model.chop_stride),
-        "--bs", str(model.batch_size),
+        "--chop_size", str(model_cfg.chop_size),
+        "--chop_stride", str(model_cfg.chop_stride),
+        "--bs", str(model_cfg.batch_size),
+        "--seed", str(seed),
     ]
-    print("$", " ".join(cmd), flush=True)
+    if model_cfg.version:
+        cmd.extend(["-v", model_cfg.version])
+
     t0 = time.perf_counter()
     subprocess.run(cmd, cwd=resshift_repo, check=True)
     elapsed = time.perf_counter() - t0
 
+    num_images = len(list(lr_dir.glob("*.png")))
     timing = {
-        "method": f"resshift_{model.task}",
-        "num_images": len(lr_images),
+        "method": f"resshift ({model_cfg.task})",
+        "version": model_cfg.version,
+        "seed": seed,
+        "num_images": num_images,
         "scale": scale,
         "total_wall_seconds_including_model_startup": elapsed,
-        "avg_wall_seconds_per_image_including_model_startup": elapsed / len(lr_images),
+        "avg_wall_seconds_per_image_including_model_startup": elapsed / max(1, num_images),
     }
     (metrics_dir / f"resshift_timing_x{scale}.json").write_text(json.dumps(timing, indent=2), encoding="utf-8")

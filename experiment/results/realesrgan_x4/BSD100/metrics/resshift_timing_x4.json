@@ -1,0 +1,9 @@
+{
+  "method": "resshift (realsr)",
+  "version": "v1",
+  "seed": 42,
+  "num_images": 100,
+  "scale": 4,
+  "total_wall_seconds_including_model_startup": 236.31027580799855,
+  "avg_wall_seconds_per_image_including_model_startup": 2.3631027580799855
+}
