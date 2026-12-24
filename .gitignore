@@ -1,5 +1,6 @@
 # Images
 experiment/data
+experiment/results
 experiment/results/*/*/SR/
 
 legacy
