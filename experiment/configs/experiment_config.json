@@ -19,10 +19,7 @@
       "baseline": "bicubic",
       "model": {
         "name": "resshift",
-        "task": "bicsr",
-        "chop_size": 256,
-        "chop_stride": 224,
-        "batch_size": 1
+        "task": "bicsr"
       }
     },
     "realesrgan_x4": {
@@ -54,17 +51,8 @@
       "model": {
         "name": "resshift",
         "task": "realsr",
-        "version": "v1",
-        "chop_size": 256,
-        "chop_stride": 224,
-        "batch_size": 1
+        "version": "v1"
       }
-    }
-  },
-  "datasets": {
-    "BSD100": {
-      "download_url": "https://huggingface.co/datasets/eugenesiow/BSD100/resolve/main/data/BSD100_HR.tar.gz",
-      "expected_count": 100
     }
   }
 }

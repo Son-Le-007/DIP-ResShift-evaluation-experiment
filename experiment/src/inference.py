@@ -12,30 +12,50 @@ from .config import ModelConfig
 def run_resshift_inference(
     resshift_repo: Path,
     lr_dir: Path,
-    out_dir: Path,
+    output_dir: Path,
     metrics_dir: Path,
     scale: int,
-    model_cfg: ModelConfig,
+    model: ModelConfig,
     seed: int = 42,
+    chop_size: int | None = None,
+    chop_stride: int | None = None,
+    batch_size: int | None = None,
 ) -> None:
-    out_dir.mkdir(parents=True, exist_ok=True)
+    if chop_size is not None and chop_size not in (64, 256, 512):
+        raise ValueError("--chop-size must be one of: 64, 256, 512.")
+
+    if chop_stride is not None and chop_stride <= 0:
+        raise ValueError("--chop-stride must be a positive integer.")
+
+    if batch_size is not None and batch_size <= 0:
+        raise ValueError("--batch-size must be a positive integer.")
+
+    output_dir.mkdir(parents=True, exist_ok=True)
     metrics_dir.mkdir(parents=True, exist_ok=True)
 
     script = resshift_repo / "inference_resshift.py"
+
     cmd = [
         sys.executable,
         str(script),
         "-i", str(lr_dir),
-        "-o", str(out_dir),
-        "--task", model_cfg.task,
+        "-o", str(output_dir),
+        "--task", model.task,
         "--scale", str(scale),
-        "--chop_size", str(model_cfg.chop_size),
-        "--chop_stride", str(model_cfg.chop_stride),
-        "--bs", str(model_cfg.batch_size),
         "--seed", str(seed),
     ]
-    if model_cfg.version:
-        cmd.extend(["-v", model_cfg.version])
+
+    if model.version:
+        cmd.extend(["-v", model.version])
+
+    if chop_size is not None:
+        cmd.extend(["--chop_size", str(chop_size)])
+
+    if chop_stride is not None:
+        cmd.extend(["--chop_stride", str(chop_stride)])
+
+    if batch_size is not None:
+        cmd.extend(["--bs", str(batch_size)])
 
     t0 = time.perf_counter()
     subprocess.run(cmd, cwd=resshift_repo, check=True)
@@ -43,12 +63,16 @@ def run_resshift_inference(
 
     num_images = len(list(lr_dir.glob("*.png")))
     timing = {
-        "method": f"resshift ({model_cfg.task})",
-        "version": model_cfg.version,
+        "method": f"resshift ({model.task})",
+        "version": model.version,
         "seed": seed,
         "num_images": num_images,
         "scale": scale,
         "total_wall_seconds_including_model_startup": elapsed,
         "avg_wall_seconds_per_image_including_model_startup": elapsed / max(1, num_images),
     }
-    (metrics_dir / f"resshift_timing_x{scale}.json").write_text(json.dumps(timing, indent=2), encoding="utf-8")
+
+    (metrics_dir / f"resshift_timing_x{scale}.json").write_text(
+        json.dumps(timing, indent=2),
+        encoding="utf-8",
+    )

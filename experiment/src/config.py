@@ -17,9 +17,6 @@ class MetricSpec:
 class ModelConfig:
     name: str
     task: str
-    chop_size: int
-    chop_stride: int
-    batch_size: int
     version: str | None = None
 
 
@@ -53,9 +50,6 @@ def get_experiment(cfg: dict, name: str) -> ExperimentConfig:
             name=m["name"],
             task=m["task"],
             version=m.get("version"),
-            chop_size=int(m["chop_size"]),
-            chop_stride=int(m["chop_stride"]),
-            batch_size=int(m["batch_size"]),
         ),
     )
 

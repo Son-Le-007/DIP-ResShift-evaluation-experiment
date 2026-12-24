@@ -2,6 +2,7 @@
   "method": "baseline_bicubic (bicubic)",
   "num_images": 100,
   "scale": 4,
-  "total_seconds": 2.498749612030224,
-  "avg_seconds_per_image": 0.02498749612030224
+  "seed": 42,
+  "total_seconds": 2.4609952960054216,
+  "avg_seconds_per_image": 0.024609952960054214
 }

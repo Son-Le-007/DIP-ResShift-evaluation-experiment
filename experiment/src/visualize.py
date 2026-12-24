@@ -14,12 +14,20 @@ from .config import MetricSpec
 from .metrics import read_rgb
 
 TABLE_COLUMNS = (
-    ("psnr_db", "PSNR↑"),
-    ("ssim", "SSIM↑"),
-    ("lpips", "LPIPS↓"),
-    ("clipiqa", "CLIPIQA↑"),
-    ("musiq", "MUSIQ↑"),
+    ("psnr_db", "PSNR"),
+    ("ssim", "SSIM"),
+    ("lpips", "LPIPS"),
+    ("clipiqa", "CLIPIQA"),
+    ("musiq", "MUSIQ"),
 )
+
+HIGHER_IS_BETTER = {
+    "psnr_db": True,
+    "ssim": True,
+    "lpips": False,
+    "clipiqa": True,
+    "musiq": True,
+}
 
 
 def _best_crop_box(hr: np.ndarray, crop_ratio: float = 0.25) -> tuple[int, int, int, int]:
@@ -141,12 +149,44 @@ def _fmt_metric(metric_entry: dict | None, method: str, key: str) -> str:
 
 def _table_title(summary: dict, scale: int) -> str:
     exp_name = summary.get("experiment", "")
-    if exp_name == "bicubic_x4":
-        label = "ResShift vs. Bicubic"
+
+    degradation_labels = {
+        "bicubic_x4": "Bicubic Downsampling",
+        "realesrgan_x4": "Real-ESRGAN Degradation",
+    }
+
+    degradation = degradation_labels.get(
+        exp_name,
+        f"{exp_name.replace('_', ' ').title()} Degradation",
+    )
+
+    return (
+        f"{degradation} (×{scale}) | "
+        f"ResShift vs. Bicubic Interpolation | Mean ± Std"
+    )
+
+
+def _metric_header(metrics_data: dict, key: str, label: str) -> str:
+    entry = metrics_data.get(key)
+    if not entry:
+        return label
+
+    baseline = entry.get("bicubic_mean")
+    resshift = entry.get("resshift_mean")
+
+    if baseline is None or resshift is None:
+        return label
+
+    higher_is_better = HIGHER_IS_BETTER[key]
+
+    if resshift == baseline:
+        arrow = "↔"
+    elif (resshift > baseline) == higher_is_better:
+        arrow = "↑"
     else:
-        label = f"ResShift vs. Bicubic ({exp_name})"
-    parts = [p for p in (exp_name, f"×{scale}", "mean ± std") if p]
-    return f"{label} ({', '.join(parts)})" if exp_name == "bicubic_x4" else f"{label} ({', '.join(parts[1:])})"
+        arrow = "↓"
+
+    return f"{label}{arrow}"
 
 
 def save_metric_plots(metrics_dir: Path, vis_dir: Path, scale: int, metric_specs: list[MetricSpec]) -> None:
@@ -191,7 +231,11 @@ def save_metric_plots(metrics_dir: Path, vis_dir: Path, scale: int, metric_specs
     ):
         resshift_rt = resshift_rt / num_images
 
-    headers = ["Method", *(label for _, label in TABLE_COLUMNS), "Runtime (s/img)"]
+    headers = [
+        "Method",
+        *(_metric_header(metrics_data, key, label) for key, label in TABLE_COLUMNS),
+        "Runtime (s/img)",
+    ]
     rows = [
         [
             "Bicubic",
@@ -222,7 +266,17 @@ def save_metric_plots(metrics_dir: Path, vis_dir: Path, scale: int, metric_specs
 
     fig, ax = plt.subplots(figsize=(10.5, 2.2))
     ax.axis("off")
-    table = ax.table(cellText=rows, colLabels=headers, loc="center", cellLoc="center")
+    plot_headers = [
+        *headers[:-1],
+        "Runtime\n(s/img)",
+    ]
+
+    table = ax.table(
+        cellText=rows,
+        colLabels=plot_headers,
+        loc="center",
+        cellLoc="center",
+    )
     table.auto_set_font_size(False)
     table.set_fontsize(10)
     table.scale(1.0, 1.8)

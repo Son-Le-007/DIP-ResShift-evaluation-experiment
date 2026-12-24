@@ -8,44 +8,44 @@
     "mse": {
       "bicubic_mean": 283.49949193954467,
       "bicubic_std": 195.6734020435876,
-      "resshift_mean": 280.1647406387329,
-      "resshift_std": 220.32227494078728,
-      "mean_delta_resshift_minus_bicubic": -3.3347513008117677
+      "resshift_mean": 278.53094306945803,
+      "resshift_std": 214.3646482828773,
+      "mean_delta_resshift_minus_bicubic": -4.96854887008667
     },
     "psnr_db": {
       "bicubic_mean": 24.664471633909084,
       "bicubic_std": 3.1933873229562413,
-      "resshift_mean": 24.908028564340793,
-      "resshift_std": 3.463106238996187,
-      "mean_delta_resshift_minus_bicubic": 0.24355693043170848
+      "resshift_mean": 24.90858058757971,
+      "resshift_std": 3.435588208689645,
+      "mean_delta_resshift_minus_bicubic": 0.24410895367062094
     },
     "ssim": {
       "bicubic_mean": 0.6618031910473134,
       "bicubic_std": 0.12849010237013003,
-      "resshift_mean": 0.6737723465369156,
-      "resshift_std": 0.12874707094192153,
-      "mean_delta_resshift_minus_bicubic": 0.011969155489602286
+      "resshift_mean": 0.6739392372314947,
+      "resshift_std": 0.12654733682895575,
+      "mean_delta_resshift_minus_bicubic": 0.012136046184181348
     },
     "lpips": {
       "bicubic_mean": 0.5249397654831409,
       "bicubic_std": 0.1290119842427813,
-      "resshift_mean": 0.18494107779115437,
-      "resshift_std": 0.06824521122716655,
-      "mean_delta_resshift_minus_bicubic": -0.33999868769198655
+      "resshift_mean": 0.1836093867197633,
+      "resshift_std": 0.0700126586412826,
+      "mean_delta_resshift_minus_bicubic": -0.3413303787633777
     },
     "clipiqa": {
       "bicubic_mean": 0.49722759872674943,
       "bicubic_std": 0.09344039388126536,
-      "resshift_mean": 0.700149097442627,
-      "resshift_std": 0.11894749649417517,
-      "mean_delta_resshift_minus_bicubic": 0.20292149871587753
+      "resshift_mean": 0.7085318639874458,
+      "resshift_std": 0.1133300259901393,
+      "mean_delta_resshift_minus_bicubic": 0.2113042652606964
     },
     "musiq": {
       "bicubic_mean": 25.74035175323486,
       "bicubic_std": 5.4400272555574345,
-      "resshift_mean": 62.59084056854248,
-      "resshift_std": 6.554893002433461,
-      "mean_delta_resshift_minus_bicubic": 36.850488815307614
+      "resshift_mean": 63.31290771484375,
+      "resshift_std": 5.900582150374026,
+      "mean_delta_resshift_minus_bicubic": 37.572555961608884
     }
   }
 }
