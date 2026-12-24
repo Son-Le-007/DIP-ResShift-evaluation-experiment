@@ -1,3 +1,4 @@
+
 from __future__ import annotations
 
 import importlib
@@ -7,6 +8,7 @@ from pathlib import Path
 from typing import Callable
 
 
+# Define configuration structures for metrics, models, and experiments.
 @dataclass(frozen=True)
 class MetricSpec:
     name: str
@@ -32,11 +34,13 @@ class ExperimentConfig:
 
 
 def load_config(project_root: Path, config_path: Path | None = None) -> dict:
+    """Load experiment configuration from JSON."""
     path = config_path or (project_root / "experiment/configs/experiment_config.json")
     return json.loads(path.read_text(encoding="utf-8"))
 
 
 def get_experiment(cfg: dict, name: str) -> ExperimentConfig:
+    """Build an experiment configuration from the loaded settings."""
     raw = cfg["experiments"][name]
     m = raw["model"]
     return ExperimentConfig(
@@ -55,6 +59,7 @@ def get_experiment(cfg: dict, name: str) -> ExperimentConfig:
 
 
 def load_metrics(cfg: dict) -> list[MetricSpec]:
+    """Load metric functions dynamically from configuration."""
     specs: list[MetricSpec] = []
     for item in cfg["metrics"]:
         module_name, attr_name = item["fn"].split(":", 1)
@@ -64,6 +69,7 @@ def load_metrics(cfg: dict) -> list[MetricSpec]:
 
 
 def discover_datasets(datasets_root: Path, requested: list[str] | None = None) -> list[str]:
+    """Discover datasets containing HR PNG images."""
     if requested:
         return requested
     if not datasets_root.exists():

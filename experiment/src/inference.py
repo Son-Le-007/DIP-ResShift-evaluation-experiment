@@ -1,3 +1,4 @@
+
 from __future__ import annotations
 
 import json
@@ -21,6 +22,9 @@ def run_resshift_inference(
     chop_stride: int | None = None,
     batch_size: int | None = None,
 ) -> None:
+    """Run ResShift inference and record execution time."""
+
+    # Validate optional inference parameters.
     if chop_size is not None and chop_size not in (64, 256, 512):
         raise ValueError("--chop-size must be one of: 64, 256, 512.")
 
@@ -30,11 +34,13 @@ def run_resshift_inference(
     if batch_size is not None and batch_size <= 0:
         raise ValueError("--batch-size must be a positive integer.")
 
+    # Prepare output directories and inference script.
     output_dir.mkdir(parents=True, exist_ok=True)
     metrics_dir.mkdir(parents=True, exist_ok=True)
 
     script = resshift_repo / "inference_resshift.py"
 
+    # Build the ResShift inference command.
     cmd = [
         sys.executable,
         str(script),
@@ -57,10 +63,12 @@ def run_resshift_inference(
     if batch_size is not None:
         cmd.extend(["--bs", str(batch_size)])
 
+    # Execute inference and measure elapsed wall-clock time.
     t0 = time.perf_counter()
     subprocess.run(cmd, cwd=resshift_repo, check=True)
     elapsed = time.perf_counter() - t0
 
+    # Calculate runtime statistics.
     num_images = len(list(lr_dir.glob("*.png")))
     timing = {
         "method": f"resshift ({model.task})",
@@ -72,6 +80,7 @@ def run_resshift_inference(
         "avg_wall_seconds_per_image_including_model_startup": elapsed / max(1, num_images),
     }
 
+    # Save runtime statistics as JSON.
     (metrics_dir / f"resshift_timing_x{scale}.json").write_text(
         json.dumps(timing, indent=2),
         encoding="utf-8",

@@ -8,6 +8,7 @@ from pathlib import Path
 
 import torch
 
+# Add the project root to the Python import path.
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
@@ -18,10 +19,12 @@ from experiment.src.inference import run_resshift_inference
 from experiment.src.metrics import evaluate_dataset, unload_gpu_metric
 from experiment.src.visualize import save_comparisons, save_metric_plots
 
+# Available pipeline stages.
 ALL_STAGES = ("preprocess", "inference", "evaluate", "visualize")
 
 
 def _positive_int(value: str) -> int:
+    """Validate that a CLI argument is a positive integer."""
     try:
         number = int(value)
     except ValueError:
@@ -34,12 +37,14 @@ def _positive_int(value: str) -> int:
 
 
 def _release_gpu() -> None:
+    """Release unused Python and CUDA memory."""
     gc.collect()
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
 
 
 def main() -> None:
+    """Run the configured super-resolution experiment pipeline."""
     parser = argparse.ArgumentParser(description="Unified SR experiment runner.")
     parser.add_argument("--project-root", type=Path, default=PROJECT_ROOT)
     parser.add_argument("--config", type=Path, default=None)
@@ -81,6 +86,7 @@ def main() -> None:
 
     args = parser.parse_args()
 
+    # Resolve project paths and load configuration.
     root = args.project_root.resolve()
     if str(root) not in sys.path:
         sys.path.insert(0, str(root))
@@ -90,6 +96,7 @@ def main() -> None:
     # Select all configured experiments if none are specified.
     experiment_names = args.experiment or list(cfg["experiments"].keys())
 
+    # Validate requested experiment IDs.
     unknown_experiments = [
         name for name in experiment_names if name not in cfg["experiments"]
     ]
@@ -103,6 +110,7 @@ def main() -> None:
         get_experiment(cfg, name) for name in experiment_names
     ]
 
+    # Load metric functions and resolve data directories.
     metric_specs = load_metrics(cfg)
 
     datasets_root = root / cfg["datasets_root"]
@@ -117,6 +125,7 @@ def main() -> None:
             "Please provide datasets in the expected directory structure."
         )
 
+    # Execute selected stages for each experiment and dataset.
     for exp in experiments:
         print(f"\n{'=' * 60}")
         print(f"Experiment: {exp.name}")
@@ -125,6 +134,7 @@ def main() -> None:
         for ds in datasets:
             print(f"\nProcessing dataset: {ds}")
 
+            # Define input and output directories.
             hr_dir = datasets_root / ds / "HR"
             lr_dir = datasets_root / ds / "LR"
             ds_results = results_root / exp.name / ds
@@ -134,6 +144,7 @@ def main() -> None:
             metrics_dir = ds_results / "metrics"
             vis_dir = ds_results / "visualizations"
 
+            # Prepare LR images and Bicubic baseline.
             if "preprocess" in args.stages:
                 preprocess_dataset(
                     resshift_repo,
@@ -147,6 +158,7 @@ def main() -> None:
                     seed=exp.seed,
                 )
 
+            # Run ResShift inference.
             if "inference" in args.stages:
                 run_resshift_inference(
                     resshift_repo,
@@ -162,6 +174,7 @@ def main() -> None:
                 )
                 _release_gpu()
 
+            # Evaluate Bicubic and ResShift outputs.
             if "evaluate" in args.stages:
                 try:
                     evaluate_dataset(
@@ -177,6 +190,7 @@ def main() -> None:
                 finally:
                     unload_gpu_metric()
 
+            # Save visual comparisons and metric plots.
             if "visualize" in args.stages:
                 save_comparisons(
                     hr_dir,

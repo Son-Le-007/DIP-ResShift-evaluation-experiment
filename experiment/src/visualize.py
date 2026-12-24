@@ -1,3 +1,4 @@
+
 from __future__ import annotations
 
 import csv
@@ -21,16 +22,9 @@ TABLE_COLUMNS = (
     ("musiq", "MUSIQ"),
 )
 
-HIGHER_IS_BETTER = {
-    "psnr_db": True,
-    "ssim": True,
-    "lpips": False,
-    "clipiqa": True,
-    "musiq": True,
-}
-
 
 def _best_crop_box(hr: np.ndarray, crop_ratio: float = 0.25) -> tuple[int, int, int, int]:
+    """Find a crop region with high image detail."""
     h, w = hr.shape[:2]
     ch = max(16, int(round(h * crop_ratio)))
     cw = max(16, int(round(w * crop_ratio)))
@@ -72,6 +66,7 @@ def save_comparisons(
     scale: int,
     num_examples: int,
 ) -> None:
+    """Save side-by-side SR comparisons with highlighted detail crops."""
     out_dir = vis_dir / "side-by-side-comparison"
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -145,7 +140,7 @@ def save_comparisons(
                 )
             )
 
-            # Detail crop.
+            # Display the corresponding detail crop.
             ax_crop = axes[1, col]
             ax_crop.imshow(crop)
             ax_crop.set_xticks([])
@@ -166,6 +161,7 @@ def save_comparisons(
 
 
 def _load_runtime(metrics_dir: Path, scale: int, prefix: str, keys: tuple[str, ...]) -> float | None:
+    """Load runtime information from the corresponding JSON file."""
     path = metrics_dir / f"{prefix}_timing_x{scale}.json"
     if not path.is_file():
         return None
@@ -177,6 +173,7 @@ def _load_runtime(metrics_dir: Path, scale: int, prefix: str, keys: tuple[str, .
 
 
 def _fmt_metric(metric_entry: dict | None, method: str, key: str) -> str:
+    """Format metric mean and standard deviation for display."""
     if not metric_entry:
         return "-"
     mean = metric_entry.get(f"{method}_mean")
@@ -191,6 +188,7 @@ def _fmt_metric(metric_entry: dict | None, method: str, key: str) -> str:
 
 
 def _table_title(summary: dict, scale: int) -> str:
+    """Generate the metric comparison table title."""
     exp_name = summary.get("experiment", "")
 
     degradation_labels = {
@@ -210,6 +208,7 @@ def _table_title(summary: dict, scale: int) -> str:
 
 
 def _metric_header(metrics_data: dict, key: str, label: str) -> str:
+    """Add an arrow indicating the mean difference between two methods."""
     entry = metrics_data.get(key)
     if not entry:
         return label
@@ -217,22 +216,23 @@ def _metric_header(metrics_data: dict, key: str, label: str) -> str:
     baseline = entry.get("bicubic_mean")
     resshift = entry.get("resshift_mean")
 
+    # Skip annotation when either mean is unavailable.
     if baseline is None or resshift is None:
         return label
 
-    higher_is_better = HIGHER_IS_BETTER[key]
-
-    if resshift == baseline:
-        arrow = "↔"
-    elif (resshift > baseline) == higher_is_better:
+    # Determine arrow direction from the mean comparison.
+    if baseline > resshift:
+        arrow = "↓"
+    elif baseline < resshift:
         arrow = "↑"
     else:
-        arrow = "↓"
+        arrow = "↔"
 
     return f"{label}{arrow}"
 
 
 def save_metric_plots(metrics_dir: Path, vis_dir: Path, scale: int, metric_specs: list[MetricSpec]) -> None:
+    """Generate and save metric comparison tables and visualizations."""
     summary_path = metrics_dir / f"summary_x{scale}.json"
     if not summary_path.is_file():
         raise SystemExit(f"Summary JSON not found: {summary_path}. Run evaluate first.")
@@ -295,6 +295,7 @@ def save_metric_plots(metrics_dir: Path, vis_dir: Path, scale: int, metric_specs
     out_dir = vis_dir / "metric-plots"
     out_dir.mkdir(parents=True, exist_ok=True)
 
+    # Export comparison tables in CSV and Markdown formats.
     with (out_dir / "summary_table.csv").open("w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
         writer.writerow(headers)
@@ -307,6 +308,7 @@ def save_metric_plots(metrics_dir: Path, vis_dir: Path, scale: int, metric_specs
     ]
     (out_dir / "summary_table.md").write_text("\n".join(md_lines) + "\n", encoding="utf-8")
 
+    # Render the comparison table as an image.
     fig, ax = plt.subplots(figsize=(10.5, 2.2))
     ax.axis("off")
     plot_headers = [
