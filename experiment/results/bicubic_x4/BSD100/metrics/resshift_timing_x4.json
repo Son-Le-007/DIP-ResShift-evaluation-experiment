@@ -1,9 +1,0 @@
-{
-  "method": "resshift (bicsr)",
-  "version": null,
-  "seed": 42,
-  "num_images": 100,
-  "scale": 4,
-  "total_wall_seconds_including_model_startup": 120.79749500500111,
-  "avg_wall_seconds_per_image_including_model_startup": 1.2079749500500112
-}
