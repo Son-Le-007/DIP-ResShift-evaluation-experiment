@@ -2,6 +2,17 @@
 
 Pipeline được xây dựng để thực nghiệm bài toán Single Image Super-Resolution (SISR), sử dụng ResShift làm mô hình tái tạo ảnh và Bicubic Interpolation làm phương pháp baseline. Các thực nghiệm khảo sát ảnh hưởng của hai phương pháp tạo dữ liệu đầu vào Low-Resolution (LR): Bicubic Degradation và Real-ESRGAN Degradation.
 
+## Clone repository
+
+Clone repository cùng các Git submodule:
+
+git clone --recurse-submodules <repository-url>
+cd <repository-folder>
+
+Nếu đã clone repository mà chưa tải submodule:
+
+git submodule update --init --recursive
+
 ## 1. Cấu trúc thư mục
 
 ```text
@@ -44,7 +55,8 @@ Pipeline được xây dựng để thực nghiệm bài toán Single Image Supe
 
 ### 2.1. Nguồn dữ liệu
 
-Tải file `data.zip` chứa các dataset từ [Google Drive – Dataset](https://drive.google.com/drive/folders/1QPK2gM1F4wcGf6PfBX8baf1COhK2o210?fbclid=IwY2xjawWZbRpleHRuA2FlbQIxMQBwZG9mA3NydGMGYXBwX2lkATAAAR_vPFYOXXNa3SxnbFjH5gvaO1wnYm2FpPjvxu-5y1rtFB5Oda5uHwSeHd2FaA_aem_Y4O4Dif22UCw40yfa2yeOA).
+Tải file `data.zip` chứa các dataset từ [Google Drive – Dataset](https://drive.google.com/file/d/1lNZCfYaXNfB4Znenrmk8xXxtidBoGvOz/view?usp=drive_link).
+
 
 Sau khi giải nén, đặt nguyên thư mục `data/` trực tiếp vào `experiment/`, đảm bảo cấu trúc như sau:
 
@@ -285,3 +297,13 @@ Các kết quả được lưu theo từng ảnh trong `per_image_metrics_x4.csv
 - `experiment/cli/`: cung cấp giao diện dòng lệnh để điều phối thực nghiệm.
 - `external/ResShift/`: mã nguồn ResShift chính thức, được quản lý dưới dạng Git submodule.
 - `pyproject.toml` và `uv.lock`: khai báo dependencies và khóa phiên bản môi trường thực nghiệm.
+
+## 7. Third-party Components
+
+This project uses [ResShift](https://github.com/zsyOAOA/ResShift) as an external dependency, included as a Git submodule at `external/ResShift`.
+
+- **Original repository:** https://github.com/zsyOAOA/ResShift
+- **License:** [S-Lab License 1.0](https://github.com/zsyOAOA/ResShift/blob/journal/LICENSE)
+- **Usage:** ResShift is used for pretrained image super-resolution inference. Its original source code is maintained in the submodule without modification.
+
+Please refer to the original repository and its license for the applicable terms of use and redistribution.
